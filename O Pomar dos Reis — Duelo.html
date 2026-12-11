@@ -534,6 +534,23 @@ body{min-height:100dvh;background:
 .topo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 2px 10px}
 .topo-marca{font-family:var(--fd);font-weight:700;color:var(--gold);letter-spacing:.06em;font-size:14px}
 .topo-stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.topo-conta{font-family:var(--fb);font-weight:800;font-size:12.5px;min-height:32px;padding:5px 12px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--gold);background:rgba(226,182,87,.16);color:#f6ecd2}
+.topo-conta:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.conta-box{display:grid;gap:12px}
+.conta-box form{display:grid;gap:10px}
+.conta-box input{min-height:44px}
+.conta-ou{text-align:center;color:var(--muted);font-size:13px;margin:2px 0}
+.conta-erro{color:#ffb3ab;font-weight:700;margin:0}
+.conta-trofeus{font-family:var(--fd);font-size:42px;color:var(--gold2);margin:0}
+.conta-botoes{display:flex;flex-wrap:wrap;gap:10px}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rank li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.04)}
+.rank li.eu{background:rgba(226,182,87,.16);outline:1px solid var(--gold)}
+.rank .rk-pos{font-family:var(--fd);width:30px;color:var(--gold2)}
+.rank .rk-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .rk-trof{font-weight:800}
+.trofeu-res{font-family:var(--fd);color:var(--gold2);font-size:18px}
 .topo-stats span{font-family:var(--fd);font-size:12.5px;padding:5px 11px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);background:rgba(0,0,0,.28)}
 
@@ -1313,6 +1330,18 @@ input[type=text]:focus,textarea:focus{outline:2px solid #f2c45a;outline-offset:1
   <div class="tabs" id="codexTabs" role="tablist"></div>
   <div class="codex-legenda" id="codexLegenda" aria-label="Cores das molduras por tipo de carta"></div>
   <div class="gallery" id="codexList"></div>
+ </div>
+</section>
+
+<section id="s-conta" class="screen">
+ <div class="tela">
+  <header class="tela-topo">
+    <button class="voltar" onclick="goto('s-menu');showProg()" aria-label="Voltar ao início"></button>
+    <div><p class="tela-kicker">Sua conta</p><h2>Conta e ranking</h2></div>
+  </header>
+  <div class="cartao conta-box" id="contaBox"></div>
+  <section aria-labelledby="rankContaTit"><h3 class="secao" id="rankContaTit">🏆 Ranking do Pomar</h3>
+    <div class="cartao" id="rankBox"></div></section>
  </div>
 </section>
 
@@ -2294,14 +2323,117 @@ function abrirBau(){
 
 /* ============ PROGRESSO / LOJA ============ */
 let META={coroas:40,tem:{},eq:{heroi:{rubra:'h_morango',vinha:'h_uva',casca:'h_coco',raizes:'h_raiz',citricos:'h_limao',colmeia:'h_colmeia'},skin:'sk_padrao',arena:'ar_pomar',dancas:['dz_aceno'],talisma:'tl_nenhum',titulo:'ti_nenhum',cartas:{criatura:'cs_padrao',magia:'cs_padrao',epica:'cs_padrao',lend:'cs_padrao',mestre:'cs_padrao',mitico:'cs_padrao',anciao:'cs_padrao'}}};
-function metaSave(){try{localStorage.setItem('pomarMeta',JSON.stringify(META))}catch(e){}}
-function metaLoad(){
-  try{const d=JSON.parse(localStorage.getItem('pomarMeta')||'null');
+const META_INICIAL=JSON.stringify(META);
+function metaSave(){try{localStorage.setItem(conta.u?'pomarMeta_'+conta.u.uid:'pomarMeta',JSON.stringify(META))}catch(e){}conta.salvar()}
+function metaLoad(d0){
+  META=JSON.parse(META_INICIAL);
+  try{const d=d0!==undefined?d0:JSON.parse(localStorage.getItem('pomarMeta')||'null');
     if(d&&d.eq){META=d;META.eq.dancas=META.eq.dancas||['dz_aceno'];META.tem=META.tem||{};
       META.eq.talisma=META.eq.talisma||'tl_nenhum';META.eq.titulo=META.eq.titulo||'ti_nenhum';META.stats=META.stats||{v:0,d:0};
       META.eq.cartas=Object.assign({criatura:'cs_padrao',magia:'cs_padrao',epica:'cs_padrao',lend:'cs_padrao',mestre:'cs_padrao',mitico:'cs_padrao',anciao:'cs_padrao'},META.eq.cartas||{})}}catch(e){}
   ['h_morango','h_uva','h_coco','h_raiz','h_limao','h_colmeia','sk_padrao','ar_pomar','dz_aceno','tl_nenhum','ti_nenhum','cs_padrao'].forEach(id=>META.tem[id]=1);
   Object.keys(DEFHERO).forEach(c=>{const h=META.eq.heroi[c];if(!h||!HEROIS[h]||HEROIS[h].casa!==c)META.eq.heroi[c]=DEFHERO[c]});
+  META.trofeus=Math.max(0,META.trofeus|0);
+}
+function dadiva(){if(!META.dadiva){META.coroas=(META.coroas||0)+100000;META.dadiva=1;
+  setTimeout(()=>toast('Dádiva do Rei: +100.000 coroas 👑',3200),600)}}
+
+/* ============ CONTAS (Firebase): login, troféus e ranking ============ */
+const FIREBASE_CONFIG=null;
+const FB_SDK='https://www.gstatic.com/firebasejs/13.4.0/';
+const TROFEUS={vitoria:30,derrota:10};
+const conta={u:null,fb:null,nome:'',nomeNovo:'',erro:'',timer:null,carregando:false,
+  async iniciar(){
+    if(!FIREBASE_CONFIG||this.fb||this.carregando)return; this.carregando=true;
+    try{const [A,U,F]=await Promise.all(['app','auth','firestore'].map(m=>import(FB_SDK+'firebase-'+m+'.js')));
+      const app=A.initializeApp(FIREBASE_CONFIG);
+      this.fb={U,F,auth:U.getAuth(app),db:F.getFirestore(app)};
+      U.onAuthStateChanged(this.fb.auth,u=>this.mudou(u));
+    }catch(e){this.erro='Não foi possível carregar as contas agora. Confira a internet.'}
+    this.carregando=false; contaRender();
+  },
+  async mudou(u){
+    this.u=u;
+    if(!u){this.nome='';metaLoad();dadiva();aposTrocarMeta();return}
+    const {F,db}=this.fb,ref=F.doc(db,'jogadores',u.uid);
+    try{const s=await F.getDoc(ref);
+      if(s.exists()){const d=s.data();metaLoad(JSON.parse(d.meta||'null'));META.trofeus=Math.max(0,d.trofeus|0);this.nome=d.nome||'Jogador'}
+      else{metaLoad(null);dadiva();META.trofeus=0;
+        this.nome=(this.nomeNovo||u.displayName||(u.email||'Jogador').split('@')[0]).slice(0,16);await this.salvarJa()}
+    }catch(e){
+      let cache=null;try{cache=JSON.parse(localStorage.getItem('pomarMeta_'+u.uid)||'null')}catch(x){}
+      metaLoad(cache);this.nome=this.nome||u.displayName||'Jogador';toast('Sem conexão com a conta. Usando a última cópia deste aparelho.',3200);
+    }
+    this.nomeNovo='';try{localStorage.setItem('pomarNome',this.nome)}catch(e){}
+    aposTrocarMeta();
+  },
+  dados(){const st=META.stats||{};return {nome:this.nome,trofeus:META.trofeus|0,v:st.v|0,d:st.d|0,
+    meta:JSON.stringify(META),atualizado:this.fb.F.serverTimestamp()}},
+  salvar(){if(!this.u)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.salvarJa(),1500)},
+  async salvarJa(){if(!this.u)return;clearTimeout(this.timer);
+    try{await this.fb.F.setDoc(this.fb.F.doc(this.fb.db,'jogadores',this.u.uid),this.dados())}
+    catch(e){toast('Não foi possível salvar na conta agora. Tentaremos de novo.',2600)}},
+  google(){const {U,auth}=this.fb;return U.signInWithPopup(auth,new U.GoogleAuthProvider())},
+  entrar(email,senha){const {U,auth}=this.fb;return U.signInWithEmailAndPassword(auth,email,senha)},
+  criar(nome,email,senha){this.nomeNovo=nome;const {U,auth}=this.fb;return U.createUserWithEmailAndPassword(auth,email,senha)},
+  async sair(){await this.salvarJa();return this.fb.U.signOut(this.fb.auth)},
+  async ranking(){const {F,db}=this.fb;
+    const q=F.query(F.collection(db,'jogadores'),F.orderBy('trofeus','desc'),F.limit(20));
+    return (await F.getDocs(q)).docs.map(d=>Object.assign({id:d.id},d.data()))}
+};
+function aposTrocarMeta(){
+  META.eq.dancas=Object.keys(DANCAS).filter(x=>META.tem[x]);
+  try{localStorage.setItem(conta.u?'pomarMeta_'+conta.u.uid:'pomarMeta',JSON.stringify(META))}catch(e){}
+  emoteBarBuild();showProg();contaRender();
+}
+const ERROS_CONTA={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.',
+  'auth/user-not-found':'Não existe conta com esse e-mail. Use Criar conta.','auth/email-already-in-use':'Esse e-mail já tem conta. Use Entrar.',
+  'auth/weak-password':'A senha precisa de pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.',
+  'auth/too-many-requests':'Muitas tentativas. Espere um pouco e tente de novo.','auth/network-request-failed':'Sem internet. Tente de novo.',
+  'auth/unauthorized-domain':'Este endereço ainda não foi autorizado no Firebase.','auth/popup-blocked':'O navegador bloqueou a janela do Google. Libere as janelas para este site.'};
+function contaTela(){goto('s-conta');conta.erro='';contaRender();rankRender()}
+function contaRender(){
+  const box=$('contaBox');if(!box)return;
+  if(!FIREBASE_CONFIG){box.innerHTML='<p class="dim">As contas ainda não foram ligadas a este jogo. Enquanto isso, o seu progresso fica salvo neste aparelho.</p>';return}
+  if(!conta.fb){box.innerHTML=`<p class="dim">${esc(conta.erro||'Carregando as contas…')}</p>`;return}
+  const erro=conta.erro?`<p class="conta-erro" role="alert">${esc(conta.erro)}</p>`:'';
+  if(conta.u){const st=META.stats||{v:0,d:0};
+    box.innerHTML=`<p class="dim">Você entrou como</p><h3 class="secao" style="margin:0">${esc(conta.nome)}</h3>
+      <p class="conta-trofeus">🏆 ${META.trofeus|0} <small class="dim" style="font-size:16px">troféus</small></p>
+      <p class="dim">${st.v} vitórias · ${st.d} derrotas. Vitória vale +${TROFEUS.vitoria} troféus e derrota tira ${TROFEUS.derrota}. O seu progresso fica salvo na conta e volta em qualquer aparelho.</p>
+      ${erro}<div class="conta-botoes"><button class="btn ghost" id="contaSair">Sair da conta</button></div>`;
+    $('contaSair').onclick=()=>conta.sair().then(()=>{toast('Você saiu da conta.');rankRender()});
+    return}
+  box.innerHTML=`<p class="dim">Entre para guardar troféus e progresso. Toda conta nova começa com 0 troféus.</p>
+    <button class="btn primary" id="contaGoogle">Entrar com Google</button>
+    <p class="conta-ou">ou com e-mail</p>
+    <form id="contaForm" novalidate>
+      <label class="rotulo" for="contaNome">Nome de batalha (para criar conta)</label>
+      <input type="text" id="contaNome" maxlength="16" autocomplete="nickname" placeholder="Ex.: Rei do Pomar">
+      <label class="rotulo" for="contaEmail">E-mail</label>
+      <input type="email" id="contaEmail" autocomplete="email" required>
+      <label class="rotulo" for="contaSenha">Senha</label>
+      <input type="password" id="contaSenha" autocomplete="current-password" minlength="6" required>
+      ${erro}
+      <div class="conta-botoes"><button class="btn primary" type="submit">Entrar</button><button class="btn" type="button" id="contaCriar">Criar conta</button></div>
+    </form>`;
+  const falhou=e=>{conta.erro=ERROS_CONTA[e&&e.code]||(e&&e.code==='auth/popup-closed-by-user'?'':'Não foi possível entrar agora. Tente de novo.');contaRender()};
+  const ok=()=>{conta.erro='';toast('Bem-vindo ao Pomar!');rankRender()};
+  $('contaGoogle').onclick=()=>conta.google().then(ok,falhou);
+  $('contaForm').onsubmit=ev=>{ev.preventDefault();conta.entrar($('contaEmail').value.trim(),$('contaSenha').value).then(ok,falhou)};
+  $('contaCriar').onclick=()=>{const n=$('contaNome').value.trim();
+    if(n.length<2){conta.erro='Escolha um nome de batalha com pelo menos 2 letras.';contaRender();return}
+    conta.criar(n,$('contaEmail').value.trim(),$('contaSenha').value).then(ok,falhou)};
+}
+async function rankRender(){
+  const box=$('rankBox');if(!box)return;
+  if(!FIREBASE_CONFIG||!conta.fb){box.innerHTML='<p class="dim">O ranking aparece quando as contas estiverem ligadas.</p>';return}
+  box.innerHTML='<p class="dim">Carregando o ranking…</p>';
+  try{const l=await conta.ranking();
+    box.innerHTML=l.length?`<ol class="rank">${l.map((j,k)=>`<li class="${conta.u&&j.id===conta.u.uid?'eu':''}"><span class="rk-pos">${k+1}º</span>
+      <span class="rk-nome">${esc(String(j.nome||'Jogador').slice(0,16))}</span><span class="rk-trof">🏆 ${j.trofeus|0}</span></li>`).join('')}</ol>`
+      :'<p class="dim">Ninguém no ranking ainda. Seja o primeiro.</p>';
+  }catch(e){box.innerHTML='<p class="dim">Não foi possível carregar o ranking agora.</p>'}
 }
 
 
@@ -3851,12 +3983,16 @@ function finish(won){
   if(won)META.stats.v++; else META.stats.d++;
   misProg('ms_duelos'); if(won)misProg('ms_vitoria');
   const duplas=MODE==='duplas', xp=(won?40:20)+(duplas?10:0);
+  const valeTrofeu=!hot&&!(duplas&&!duplasContraCorte());let dt=0;
+  if(conta.u&&valeTrofeu){const t0=META.trofeus|0;META.trofeus=Math.max(0,t0+(won?TROFEUS.vitoria:-TROFEUS.derrota));dt=META.trofeus-t0}
   passeProg('mp_partidas'); if(won)passeProg('mp_vitorias');
   if(duplas&&won){passeProg('mp_duplas'); if(S&&S.w!=null&&S.p[S.w].resgate)passeProg('mp_resgate')}
   passeXP(xp);
-  metaSave(); FUSED=0;
+  metaSave(); conta.salvarJa(); FUSED=0;
   const v=document.createElement('div');v.className='veil';
   let extra=`<p style="font-family:var(--fd);color:var(--gold)">+${ganho} coroas 👑 · +${xp} XP no Passe Sigma</p>`;
+  if(valeTrofeu)extra+=conta.u?`<p class="trofeu-res">🏆 ${dt>=0?'+':''}${dt} troféus · ${META.trofeus} no total</p>`
+    :(FIREBASE_CONFIG?'<p class="dim">Entre na sua conta para ganhar troféus e entrar no ranking.</p>':'');
   if(torneio&&won){ torneioIdx++; saveProg(); if(torneioIdx>=3)passeProg('mp_torneio');
     extra+= torneioIdx>=3?'<p>Você venceu o Torneio do Pomar inteiro.</p>':`<p class="dim">Próximo adversário desbloqueado (${torneioIdx+1}/3).</p>`; }
   const rivais=duplas&&!duplasContraCorte()&&S&&S.w!=null;
@@ -3885,7 +4021,8 @@ function showProg(){ $('progressBox').style.display='block';
     <p class="dim" style="margin:8px 0 0">${t}</p>
     <div class="banner" style="margin-top:14px">Missões de hoje</div>${lista}
     <button class="btn" id="btnBau" style="text-align:center;margin-top:12px">${bauDisponivel()?'Abrir baú do dia (+150 coroas)':'Baú de hoje já aberto'}</button>`;
-  $('topoStats').innerHTML=`<span>${IC.coroa} ${coroas}</span><span>${st.v} vitórias · ${st.d} derrotas</span>`;
+  $('topoStats').innerHTML=`<span>${IC.coroa} ${coroas}</span><span>${st.v} vitórias · ${st.d} derrotas</span>`
+    +`<button type="button" class="topo-conta" onclick="contaTela()">${conta.u?`🏆 ${META.trofeus|0} · ${esc(conta.nome)}`:'👤 Entrar'}</button>`;
   $('torneioSub').textContent=torneioIdx>=3?'Torneio concluído. Jogue de novo pela glória.'
     :`Adversário ${torneioIdx+1} de 3. Progresso salvo neste aparelho.`;
   const bb=$('btnBau'); if(bb){bb.disabled=!bauDisponivel();bb.onclick=abrirBau}
@@ -4512,11 +4649,9 @@ document.addEventListener('keydown',e=>{
     const d=document.createElement('div');d.title=HOUSES[h].n;
     d.innerHTML=svgArt(H.art,'sig'+h,false);
     sig.appendChild(d)});
-  metaLoad();
-  if(!META.dadiva){META.coroas=(META.coroas||0)+100000;META.dadiva=1;
-    setTimeout(()=>toast('Dádiva do Rei: +100.000 coroas 👑',3200),600)}
+  metaLoad();dadiva();
   META.eq.dancas=Object.keys(DANCAS).filter(x=>META.tem[x]);metaSave();emoteBarBuild();
-  loadProg();showProg();
+  loadProg();showProg();conta.iniciar();
   if(new URLSearchParams(location.search).get('sala')){goto('s-lobby');net.enter()}
 })();
 </script>
