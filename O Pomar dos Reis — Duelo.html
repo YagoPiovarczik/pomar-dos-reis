@@ -2322,21 +2322,21 @@ function abrirBau(){
 }
 
 /* ============ PROGRESSO / LOJA ============ */
-let META={coroas:40,tem:{},eq:{heroi:{rubra:'h_morango',vinha:'h_uva',casca:'h_coco',raizes:'h_raiz',citricos:'h_limao',colmeia:'h_colmeia'},skin:'sk_padrao',arena:'ar_pomar',dancas:['dz_aceno'],talisma:'tl_nenhum',titulo:'ti_nenhum',cartas:{criatura:'cs_padrao',magia:'cs_padrao',epica:'cs_padrao',lend:'cs_padrao',mestre:'cs_padrao',mitico:'cs_padrao',anciao:'cs_padrao'}}};
+let META={eco:2,coroas:0,tem:{},eq:{heroi:{rubra:'h_morango',vinha:'h_uva',casca:'h_coco',raizes:'h_raiz',citricos:'h_limao',colmeia:'h_colmeia'},skin:'sk_padrao',arena:'ar_pomar',dancas:['dz_aceno'],talisma:'tl_nenhum',titulo:'ti_nenhum',cartas:{criatura:'cs_padrao',magia:'cs_padrao',epica:'cs_padrao',lend:'cs_padrao',mestre:'cs_padrao',mitico:'cs_padrao',anciao:'cs_padrao'}}};
 const META_INICIAL=JSON.stringify(META);
 function metaSave(){try{localStorage.setItem(conta.u?'pomarMeta_'+conta.u.uid:'pomarMeta',JSON.stringify(META))}catch(e){}conta.salvar()}
 function metaLoad(d0){
-  META=JSON.parse(META_INICIAL);
+  META=JSON.parse(META_INICIAL);let zerou=false;
   try{const d=d0!==undefined?d0:JSON.parse(localStorage.getItem('pomarMeta')||'null');
-    if(d&&d.eq){META=d;META.eq.dancas=META.eq.dancas||['dz_aceno'];META.tem=META.tem||{};
+    if(d&&d.eq&&(d.eco|0)<2){META.trofeus=d.trofeus;META.stats=d.stats;zerou=true}
+    else if(d&&d.eq){META=d;META.eq.dancas=META.eq.dancas||['dz_aceno'];META.tem=META.tem||{};
       META.eq.talisma=META.eq.talisma||'tl_nenhum';META.eq.titulo=META.eq.titulo||'ti_nenhum';META.stats=META.stats||{v:0,d:0};
       META.eq.cartas=Object.assign({criatura:'cs_padrao',magia:'cs_padrao',epica:'cs_padrao',lend:'cs_padrao',mestre:'cs_padrao',mitico:'cs_padrao',anciao:'cs_padrao'},META.eq.cartas||{})}}catch(e){}
   ['h_morango','h_uva','h_coco','h_raiz','h_limao','h_colmeia','sk_padrao','ar_pomar','dz_aceno','tl_nenhum','ti_nenhum','cs_padrao'].forEach(id=>META.tem[id]=1);
   Object.keys(DEFHERO).forEach(c=>{const h=META.eq.heroi[c];if(!h||!HEROIS[h]||HEROIS[h].casa!==c)META.eq.heroi[c]=DEFHERO[c]});
-  META.trofeus=Math.max(0,META.trofeus|0);
+  META.trofeus=Math.max(0,META.trofeus|0);META.stats=META.stats||{v:0,d:0};
+  return zerou;
 }
-function dadiva(){if(!META.dadiva){META.coroas=(META.coroas||0)+100000;META.dadiva=1;
-  setTimeout(()=>toast('Dádiva do Rei: +100.000 coroas 👑',3200),600)}}
 
 /* ============ CONTAS (Firebase): login, troféus e ranking ============ */
 const FIREBASE_CONFIG={apiKey:'AIzaSyB7MorY2OqbeWs87th7Lx7j93dLGMWx2nU',authDomain:'pomar-dos-reis.firebaseapp.com',projectId:'pomar-dos-reis',
@@ -2355,11 +2355,11 @@ const conta={u:null,fb:null,nome:'',nomeNovo:'',erro:'',timer:null,carregando:fa
   },
   async mudou(u){
     this.u=u;
-    if(!u){this.nome='';metaLoad();dadiva();aposTrocarMeta();return}
+    if(!u){this.nome='';metaLoad();aposTrocarMeta();return}
     const {F,db}=this.fb,ref=F.doc(db,'jogadores',u.uid);
     try{const s=await F.getDoc(ref);
-      if(s.exists()){const d=s.data();metaLoad(JSON.parse(d.meta||'null'));META.trofeus=Math.max(0,d.trofeus|0);this.nome=d.nome||'Jogador'}
-      else{metaLoad(null);dadiva();META.trofeus=0;
+      if(s.exists()){const d=s.data();const zerou=metaLoad(JSON.parse(d.meta||'null'));META.trofeus=Math.max(0,d.trofeus|0);this.nome=d.nome||'Jogador';if(zerou)this.salvar()}
+      else{metaLoad(null);META.trofeus=0;
         this.nome=(this.nomeNovo||u.displayName||(u.email||'Jogador').split('@')[0]).slice(0,16);await this.salvarJa()}
     }catch(e){
       let cache=null;try{cache=JSON.parse(localStorage.getItem('pomarMeta_'+u.uid)||'null')}catch(x){}
@@ -4650,7 +4650,7 @@ document.addEventListener('keydown',e=>{
     const d=document.createElement('div');d.title=HOUSES[h].n;
     d.innerHTML=svgArt(H.art,'sig'+h,false);
     sig.appendChild(d)});
-  metaLoad();dadiva();
+  metaLoad();
   META.eq.dancas=Object.keys(DANCAS).filter(x=>META.tem[x]);metaSave();emoteBarBuild();
   loadProg();showProg();conta.iniciar();
   if(new URLSearchParams(location.search).get('sala')){goto('s-lobby');net.enter()}
