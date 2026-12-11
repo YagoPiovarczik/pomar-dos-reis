@@ -778,6 +778,21 @@ input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,textar
 .rotulo{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 6px}
 .estado-rede{margin:10px 0 0}
 .peers{display:grid;gap:8px}
+#mesaBox[hidden]{display:none}
+.mesa-duplas{display:grid;gap:12px}
+.mesa-times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mesa-times>*{min-width:0}
+.mesa-time{display:grid;gap:8px;padding:10px;border-radius:12px;border:1px solid rgba(242,196,90,.45);background:rgba(242,196,90,.07)}
+.mesa-time.lua{border-color:rgba(150,190,255,.55);background:rgba(120,170,255,.07)}
+.mesa-time>b{font-family:var(--fd);font-size:15px}
+.assento{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);min-height:58px}
+.assento.eu{outline:2px solid var(--gold)}
+.assento span{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.assento small{color:var(--muted)}
+.assento .btn{margin:0;min-height:36px;padding:6px 10px}
+.mesa-botoes{display:flex;flex-wrap:wrap;gap:10px}
+.mesa-botoes .btn{flex:1;min-width:140px}
+@media (max-width:420px){.mesa-times{grid-template-columns:1fr}}
 .peers .btn.primary{margin-top:0}
 
 /* lojinha */
@@ -1207,6 +1222,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,textar
     </div>
   </div>
   <div id="peerList" class="peers"></div>
+  <div class="cartao mesa-duplas" id="mesaBox" hidden></div>
  </div>
 </section>
 
@@ -3077,11 +3093,11 @@ function mkCard(id){return {u:UID++,id}}
 function newPlayer(cfg){
   return {h:cfg.h,nome:cfg.nome,hi:cfg.hi||DEFHERO[cfg.h],sk:cfg.sk||'sk_padrao',
     s:30,a:0,m:0,mm:0,pu:0,fad:0,g:3,baz:[null,null,null],
-    tal:cfg.tal||'tl_nenhum',pc:2,ia:!!cfg.ia,sg:cfg.sg||[],sgAchou:0,
+    tal:cfg.tal||'tl_nenhum',pc:2,ia:!!cfg.ia,sg:cfg.sg||[],sgAchou:0,seat:cfg.seat,
     deck:sh(DECKS[cfg.h].map(mkCard)),hand:[],b:[],anc:[],inv:0,fus:0,cem:[]};
 }
 /* duplas: os campos do piloto trocam de lugar com o parceiro; campo, sol e gemas ficam com a dupla */
-const PILOTO=['h','nome','hi','sk','tal','s','a','pc','pu','fad','deck','hand','ia','sg','sgAchou'];
+const PILOTO=['h','nome','hi','sk','tal','s','a','pc','pu','fad','deck','hand','ia','sg','sgAchou','seat'];
 function trocaPiloto(p){const o=p.par,c={};PILOTO.forEach(k=>{c[k]=p[k];p[k]=o[k]});c.caido=o.caido;p.par=c}
 function newStateDuplas(t0,t1,first){
   const S=newState(t0[0],t1[0],first);
@@ -3300,7 +3316,7 @@ function view(S,idx){
   const pk=(p,own)=>({h:p.h,nome:p.nome,hi:p.hi,sk:p.sk,g:p.g,pc:p.pc,anc:p.anc||[],baz:own?p.baz:null,s:p.s,a:p.a,m:p.m,mm:p.mm,pu:p.pu,dk:p.deck.length,
     hand: own? p.hand.map(c=>({u:c.u,id:c.id})) : p.hand.length,
     b:p.b.map(m=>({u:m.u,id:m.id,atk:m.atk,hp:m.hp,mhp:m.mhp,tn:m.tn,sh:m.sh,po:m.po,rd:m.rd,cg:m.cg||0,ua:m.ua||0,fz:m.fz||0})),
-    ia:!!p.ia,laco:p.laco||0,passou:p.passou||0,
+    ia:!!p.ia,seat:p.seat,laco:p.laco||0,passou:p.passou||0,
     par:p.par?{nome:p.par.nome,h:p.par.h,hi:p.par.hi,sk:p.par.sk,s:p.par.s,a:p.par.a,hand:p.par.hand.length,dk:p.par.deck.length,caido:!!p.par.caido,ia:!!p.par.ia}:null});
   return {t:S.t,n:S.n,w:S.w,log:S.log,dec:S.dec,p:[pk(S.p[0],idx===0),pk(S.p[1],idx===1)]};
 }
@@ -3337,6 +3353,7 @@ let VISTA=0,DUPLAS=null;
 const NOME_DUPLA=['Dupla do Sol','Dupla da Lua'];
 const FORMACOES={
  sozinho:{n:'Você e a máquina',txt:'Sem amigos por perto? A corte empresta um aliado para jogar com você contra dois heróis da corte.',lugares:[['Você',0],['Aliado da corte',1],['Corte',1],['Corte',1]]},
+ online:{n:'Online com amigos',txt:'Cada um no seu aparelho. Abra uma sala, monte a mesa de duplas e chame até 3 amigos. Lugar vazio fica com a corte.',lugares:[['Você',0],['Amigo',0],['Amigo',0],['Amigo',0]]},
  juntos:{n:'Juntos contra a corte',txt:'Jogador 1 e Jogador 2 formam a dupla e enfrentam dois heróis da corte.',lugares:[['Jogador 1',0],['Jogador 2',0],['Corte',1],['Corte',1]]},
  rivais:{n:'Rivais com aliado',txt:'Cada jogador ganha um aliado da corte. Dupla contra dupla.',lugares:[['Jogador 1',0],['Aliado da corte',1],['Jogador 2',0],['Aliado da corte',1]]},
  quatro:{n:'Quatro na mesa',txt:'Quatro pessoas, duas duplas e um aparelho passado a cada turno.',lugares:[['Jogador 1',0],['Jogador 2',0],['Jogador 3',0],['Jogador 4',0]]},
@@ -3350,7 +3367,7 @@ function duplasTela(){
     b.innerHTML=`<b>${esc(F.n)}</b><small>${esc(F.txt)}</small>`+(F.lugares.length
       ?`<span class="lugares"><span class="time sol">${lado(0)}</span><span class="vs">contra</span><span class="time lua">${lado(1)}</span></span>`
       :`<span class="lugares"><span class="time sol"><span class="lugar">Jogador 1</span></span><span class="vs">contra</span><span class="time lua"><span class="lugar">Jogador 2</span></span></span>`);
-    b.onclick=()=>k==='classico'?classicoHot():duplasMontar(k);
+    b.onclick=()=>k==='classico'?classicoHot():k==='online'?(goto('s-lobby'),net.enter()):duplasMontar(k);
     box.appendChild(b);
   });
   goto('s-duplas');
@@ -3390,26 +3407,33 @@ function duplasSeguir(inicio){
   if(S.w!=null){refresh();return}
   const p=S.p[S.t];
   if(p.ia){refresh();const s=S;setTimeout(()=>{if(S===s&&MODE==='duplas'&&S.p[S.t].ia&&S.w==null)aiTurn()},950);return}
+  if(DUPLAS.net){refresh();if(inicio)toast(`${NOME_DUPLA[S.t]} começa. ${p.nome} está na frente.`,2400);return}
   const troca=!inicio&&DUPLAS.ultimo!==p.nome&&FORMACOES[DUPLAS.form].lugares.filter(x=>!x[1]).length>1;
   VISTA=S.t;DUPLAS.ultimo=p.nome;
   if(troca)veilPass(); else refresh();
   if(inicio)toast(`${NOME_DUPLA[S.t]} começa. ${p.nome} está na frente.`,2400);
 }
 function vezDaIA(){return MODE==='duplas'&&S&&S.p[S.t].ia}
-function duplasContraCorte(){return FORMACOES[DUPLAS.form].lugares.slice(2).every(l=>l[1])}
+function duplasContraCorte(){return (DUPLAS.lugares||FORMACOES[DUPLAS.form].lugares).slice(2).every(l=>l[1])}
+function dNet(){return MODE==='duplas'&&!!DUPLAS&&!!DUPLAS.net}
+function dConvidado(){return dNet()&&!DUPLAS.net.dono}
+function vezDoParceiro(){return dNet()&&V&&V.t===myIdx()&&!V.p[V.t].ia&&V.p[V.t].seat!==DUPLAS.net.meu}
 function refresh(){
-  if(MODE==='net'&&ME===1){ /* V vem da rede */ }
+  if(MODE==='net'&&ME===1||dConvidado()){ /* V vem da rede */ }
   else V=view(S,myIdx());
+  if(dNet()&&DUPLAS.net.dono)net.dEnviaEstado();
   const nanc=(V.p[myIdx()].anc||[]).length;
   if(ANCVIS>=0&&nanc>ANCVIS&&ANCLADO===myIdx()){misProg('ms_ancia',nanc-ANCVIS);passeProg('mp_ancia',nanc-ANCVIS);toast('Uma Anciã despertou!',2000)}
   ANCVIS=nanc;ANCLADO=myIdx();
   render();
   if(S&&S.achado){const a=S.achado;S.achado=null;
-    if(S.p[a.i].ia||MODE==='net'&&a.i!==ME)toast(`${a.nome} encontrou uma carta Sigma!`,2400);
+    if(dNet()&&S.p[a.i].seat!==DUPLAS.net.meu){toast(`${a.nome} encontrou uma carta Sigma!`,2400);
+      const q=DUPLAS.net.seats[S.p[a.i].seat];if(q&&q.peer)net.send('daviso',{to:q.peer,t:`Você encontrou ${CARDS[a.id].n}, a carta Sigma da partida!`})}
+    else if(S.p[a.i].ia||MODE==='net'&&a.i!==ME)toast(`${a.nome} encontrou uma carta Sigma!`,2400);
     else {passeProg('mp_achado');achadoSigma(a.id,a.nome)}}
   if(S&&S.resgateFx!=null){const i=S.resgateFx;S.resgateFx=null;
     toast(`Resgate! ${S.p[i].nome} assume a frente da ${NOME_DUPLA[i]}.`,2600);beep(330,.3,'sawtooth',.06)}
-  if(V.w!=null)setTimeout(()=>finish(MODE==='duplas'?(duplasContraCorte()?V.w===0:true):V.w===myIdx()),500);
+  if(V.w!=null)setTimeout(()=>finish(dNet()?V.w===VISTA:MODE==='duplas'?(duplasContraCorte()?V.w===0:true):V.w===myIdx()),500);
 }
 function soltouSigma(id){
   [880,660,1100,1320].forEach((f,k)=>setTimeout(()=>beep(f,.2,'triangle',.08),k*90));
@@ -3430,7 +3454,7 @@ function achadoSigma(id,nome){
 }
 function render(){
   if(!V)return;
-  const me=V.p[myIdx()],op=V.p[1-myIdx()],iaVez=MODE==='duplas'&&V.p[V.t].ia,myTurn=(V.t===myIdx())&&!iaVez;
+  const me=V.p[myIdx()],op=V.p[1-myIdx()],iaVez=MODE==='duplas'&&V.p[V.t].ia,parVez=vezDoParceiro(),myTurn=(V.t===myIdx())&&!iaVez&&!parVez;
   $('s-game').classList.toggle('em-duplas',MODE==='duplas');
   $('foeHero').innerHTML=heroHTML(op,1-myIdx(),false);
   $('myHero').innerHTML=heroHTML(me,myIdx(),true);
@@ -3444,7 +3468,7 @@ function render(){
   $('btnBazar').disabled=!myTurn;
   $('btnBazar').innerHTML=`${IC.bazar} Bazar <b class="moeda">${IC.gem}${me.g}</b>`;
   if(bazarAberto)bazarRender();
-  $('btnEnd').disabled=!myTurn; $('btnEnd').textContent=myTurn?'Encerrar turno':iaVez?(V.t===myIdx()?'Vez do aliado':'Vez da corte'):'Vez do adversário';
+  $('btnEnd').disabled=!myTurn; $('btnEnd').textContent=myTurn?'Encerrar turno':parVez?'Vez do parceiro':iaVez?(V.t===myIdx()?'Vez do aliado':'Vez da corte'):'Vez do adversário';
   renderFuse();
   $('myRow').classList.toggle('drop',!!(SEL&&SEL.k==='card'&&CARDS[SEL.id].t==='criatura'));
   bindBoard();
@@ -3463,7 +3487,7 @@ function heroArt(p,side){
 function heroHTML(p,side,mine){
   const H=HEROIS[p.hi]||HEROIS[DEFHERO[p.h]], casa=HOUSES[p.h];
   const crys=[];for(let i=0;i<Math.max(p.mm,1);i++)crys.push(`<span class="crys${i<p.m?'':' off'}"></span>`);
-  const par=p.par, minhaVez=mine&&V.t===side&&!p.ia;
+  const par=p.par, minhaVez=mine&&V.t===side&&!p.ia&&!vezDoParceiro();
   const parHTML=par?`<button type="button" class="parceiro${par.caido?' caido':''}" id="par${side}" data-par="${side}"
       aria-label="Parceiro na retaguarda: ${esc(par.nome)}, ${par.caido?'caído':par.s+' de seiva'}, ${par.hand} cartas na mão"
       title="${mine?'Arraste uma carta até aqui para passar ao parceiro':'Parceiro na retaguarda'}">
@@ -3722,7 +3746,7 @@ function onMinion(u,side){
     else toast('Esta fruta não pode atacar agora.');
   }
 }
-function podePassar(){const me=mine();return MODE==='duplas'&&V.t===myIdx()&&!vezDaIA()&&me.par&&!me.par.caido&&!me.passou&&me.par.hand<8}
+function podePassar(){const me=mine();return MODE==='duplas'&&V.t===myIdx()&&!vezDaIA()&&!(V.p[V.t].ia)&&!vezDoParceiro()&&me.par&&!me.par.caido&&!me.passou&&me.par.hand<8}
 function onParceiro(side){
   if(side!==myIdx())return;
   if(SEL&&SEL.k==='card'){ if(podePassar())act({k:'passe',u:SEL.u}); else toast(mine().passou?'Você já passou uma carta neste turno.':'Não dá para passar agora.'); return }
@@ -3826,7 +3850,8 @@ function arrasteFim(e){
 /* ações: locais ou enviadas ao anfitrião */
 function act(a){
   if(MODE==='net'&&ME===1){ net.send('acao',{i:net.match,to:net.host,a}); SEL=null; render(); return }
-  if(vezDaIA())return;
+  if(dConvidado()){ net.send('dacao',{id:DUPLAS.net.id,to:DUPLAS.net.host,a}); SEL=null; render(); return }
+  if(vezDaIA()||vezDoParceiro())return;
   const i=myIdx(); let ok=false;
   if(a.k==='play'){const c=(S.p[i].hand.find(x=>x.u===a.u)||{}).id;ok=playCard(S,i,a.u,a.tg);
     if(ok&&CARDS[c].t==='criatura')passeProg('mp_criaturas')}
@@ -3867,7 +3892,10 @@ const doAttack=(u,tg)=>act({k:'atk',u,tg});
 const doPower=tg=>act({k:'power',tg});
 $('btnEnd').onclick=()=>{ if(V&&V.t===myIdx())act({k:'end'}) };
 $('btnGiveUp').onclick=()=>{ if(!confirm('Render-se e encerrar o duelo?'))return;
-  if(MODE==='net'){net.send('saiu',{i:net.match,to:net.other});} finish(false) };
+  if(MODE==='net'){net.send('saiu',{i:net.match,to:net.other});}
+  if(dConvidado())net.send('dsair',{id:DUPLAS.net.id,to:DUPLAS.net.host});
+  if(dNet()&&DUPLAS.net.dono&&S&&S.w==null){S.w=1-VISTA;refresh();return}
+  finish(false) };
 $('btnEmote').onclick=()=>{const b=$('emoteBar');b.style.display=b.style.display==='none'?'flex':'none'};
 $('btnBazar').onclick=bazarToggle;
 $('btnCodigo').onclick=codigoDoTurno;
@@ -3984,10 +4012,11 @@ function finish(won){
   if(won)META.stats.v++; else META.stats.d++;
   misProg('ms_duelos'); if(won)misProg('ms_vitoria');
   const duplas=MODE==='duplas', xp=(won?40:20)+(duplas?10:0);
-  const valeTrofeu=!hot&&!(duplas&&!duplasContraCorte());let dt=0;
+  const valeTrofeu=!hot&&!(duplas&&!dNet()&&!duplasContraCorte());let dt=0;
   if(conta.u&&valeTrofeu){const t0=META.trofeus|0;META.trofeus=Math.max(0,t0+(won?TROFEUS.vitoria:-TROFEUS.derrota));dt=META.trofeus-t0}
   passeProg('mp_partidas'); if(won)passeProg('mp_vitorias');
   if(duplas&&won){passeProg('mp_duplas'); if(S&&S.w!=null&&S.p[S.w].resgate)passeProg('mp_resgate')}
+  if(dNet())DUPLAS.net.fim=1;
   passeXP(xp);
   metaSave(); conta.salvarJa(); FUSED=0;
   const v=document.createElement('div');v.className='veil';
@@ -3996,7 +4025,7 @@ function finish(won){
     :(FIREBASE_CONFIG?'<p class="dim">Entre na sua conta para ganhar troféus e entrar no ranking.</p>':'');
   if(torneio&&won){ torneioIdx++; saveProg(); if(torneioIdx>=3)passeProg('mp_torneio');
     extra+= torneioIdx>=3?'<p>Você venceu o Torneio do Pomar inteiro.</p>':`<p class="dim">Próximo adversário desbloqueado (${torneioIdx+1}/3).</p>`; }
-  const rivais=duplas&&!duplasContraCorte()&&S&&S.w!=null;
+  const rivais=duplas&&!dNet()&&!duplasContraCorte()&&S&&S.w!=null;
   const titulo=rivais?'Vitória da '+NOME_DUPLA[S.w]:(won?'Vitória':'Derrota');
   const sub=rivais?esc([S.p[S.w].nome].concat(S.p[S.w].par?[S.p[S.w].par.nome]:[]).join(' e '))+' levam a colheita.'
     :won?'A colheita é sua.':'Sua polpa adubou o trono.';
@@ -4489,7 +4518,7 @@ const net={
   },
   sairSala(){
     if(this.room&&this.room.sair)this.room.sair();
-    this.room=null; this.reset(); this.salaUI(null); $('peerList').innerHTML='';
+    this.room=null; this.mesa=null; this.reset(); this.salaUI(null); $('peerList').innerHTML=''; this.dRender();
     $('netState').textContent='Você saiu da sala.';
   },
   linkSala(cod){return location.origin+location.pathname+'?sala='+cod},
@@ -4503,7 +4532,13 @@ const net={
       :'O amigo abre o link do convite ou digita este código em Duelo ao vivo.';
   },
   ligar(r){
-    r.onPeers(ch=>{ this.me=ch.peers.find(p=>p.isMe&&p.sameTab)||this.me; this.renderPeers(ch.peers);
+    r.on('dmesa',m=>{ if(m.data&&!m.isMe) this.dRecebeMesa(m) });
+    r.on('dsentar',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.dSentou(m) });
+    r.on('dest',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.dEstado(m) });
+    r.on('dacao',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.dAcao(m) });
+    r.on('dsair',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe&&dNet()&&m.data.id===DUPLAS.net.id) this.dSaiu(m.peer,'se rendeu') });
+    r.on('daviso',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe&&dConvidado()) toast(String(m.data.t||'').slice(0,140),2800) });
+    r.onPeers(ch=>{ this.me=ch.peers.find(p=>p.isMe&&p.sameTab)||this.me; this.renderPeers(ch.peers); this.dPeers(ch.peers);
       if(this.other&&!ch.peers.some(p=>p.peer===this.other)&&MODE==='net'&&V&&V.w==null){toast('O adversário saiu.');finish(true)} },
       e=>{ if(r.sair&&e&&e.type==='sala-fechada'){ this.room=null; this.salaUI(null);
           $('netState').textContent='O anfitrião fechou a sala. Crie outra ou entre com um novo código.' }
@@ -4527,7 +4562,7 @@ const net={
     this.announce();
   },
   announce(){ if(this.room) this.room.presence({nome:this.nome||'Anônimo do Pomar',
-    st:MODE==='net'?'duelando':(this.buscando?'procurando':'livre'),casa:this.casa}) },
+    st:MODE==='net'||dNet()?'duelando':(this.buscando?'procurando':'livre'),casa:this.casa}) },
   buscar(){
     $('houseHint').textContent='Escolha sua casa para a busca';
     houseScreen(h=>{ this.casa=h; this.buscando=true; goto('s-lobby'); this.announce();
@@ -4543,8 +4578,12 @@ const net={
       this.send('desafio',{to:alvo.peer,nome:this.nome||'Anônimo do Pomar',casa:this.casa,
         hi:META.eq.heroi[this.casa],sk:META.eq.skin,auto:1}); }
   },
-  leave(){ this.buscando=false; if(this.room)this.room.presence({st:'fora'}) },
-  reset(){ this.match=null;this.host=null;this.other=null;this.buscando=false; if(this.room)this.announce() },
+  leave(){ this.buscando=false;
+    if(this.mesa){ if(this.mesa.dono===this.peerId())this.dFecharMesa(); else this.dLevantar() }
+    if(this.room)this.room.presence({st:'fora'}) },
+  reset(){ this.match=null;this.host=null;this.other=null;this.buscando=false;
+    if(DUPLAS&&DUPLAS.net){DUPLAS=null;MODE='ia'}
+    if(this.room)this.announce() },
   renderPeers(peers){
     this.ultimosPeers=peers;
     const box=$('peerList');box.innerHTML='';
@@ -4627,6 +4666,146 @@ const net={
     else if(a.k==='hab')usarHab(S,1,+a.u,a.tg||null);
     else if(a.k==='end')endTurn(S);
     refresh();this.pushState();
+  },
+  /* duplas online: o dono da mesa roda a partida e manda a vista de cada dupla aos outros aparelhos */
+  mesa:null,
+  dSeat(h){const c=meuCfg(h,this.nome||'Anônimo do Pomar');return {peer:this.peerId(),h:c.h,nome:c.nome,hi:c.hi,sk:c.sk,tal:c.tal,sg:c.sg}},
+  dLimpa(c,peer){c=c||{};const h=HOUSES[c.h]&&DECKS[c.h]?c.h:'rubra';
+    return {peer,h,nome:String(c.nome||'Jogador').slice(0,30),hi:HEROIS[c.hi]&&HEROIS[c.hi].casa===h?c.hi:DEFHERO[h],
+      sk:SKINS[c.sk]?c.sk:'sk_padrao',tal:TALISMAS[c.tal]?c.tal:'tl_nenhum',sg:Array.isArray(c.sg)?c.sg.filter(x=>SIGMAS[x]):[]}},
+  dCriarMesa(){
+    if(!this.room||!this.peerId()){toast('Entre numa sala primeiro.');return}
+    $('houseHint').textContent='Escolha sua casa para a mesa de duplas';
+    houseScreen(h=>{goto('s-lobby');this.mesa={id:'d'+Date.now(),dono:this.peerId(),seats:[this.dSeat(h),null,null,null]};this.dEspalhaMesa()});
+  },
+  dEspalhaMesa(){this.send('dmesa',{mesa:this.mesa});this.dRender()},
+  dRecebeMesa(m){
+    if(dNet())return;
+    const M=m.data.mesa;
+    if(this.mesa&&this.mesa.dono!==m.peer||M&&M.dono!==m.peer)return;
+    this.mesa=M||null;this.dRender();
+  },
+  dSentar(k){
+    const M=this.mesa;if(!M||M.seats[k])return;
+    $('houseHint').textContent=`Escolha sua casa · ${NOME_DUPLA[k<2?0:1]}`;
+    houseScreen(h=>{goto('s-lobby');if(!this.mesa||this.mesa.id!==M.id)return;const c=this.dSeat(h);
+      if(M.dono===this.peerId()){this.dPoe(k,c);this.dEspalhaMesa()}
+      else{this.send('dsentar',{to:M.dono,id:M.id,seat:k,c});toast('Pedindo o lugar…',1400)}});
+  },
+  dLevantar(){const M=this.mesa;if(M)this.send('dsentar',{to:M.dono,id:M.id,seat:-1})},
+  dPoe(k,c){const M=this.mesa;M.seats=M.seats.map(s=>s&&s.peer===c.peer?null:s);if(k>=0)M.seats[k]=c},
+  dSentou(m){
+    const M=this.mesa,d=m.data;if(!M||M.dono!==this.peerId()||d.id!==M.id)return;
+    const k=Number.isInteger(d.seat)?d.seat:-1;
+    if(k>3||k>=0&&M.seats[k]&&M.seats[k].peer!==m.peer){this.dEspalhaMesa();return}
+    this.dPoe(k,k>=0?this.dLimpa(d.c,m.peer):{peer:m.peer});this.dEspalhaMesa();
+  },
+  dFecharMesa(){if(!this.mesa||this.mesa.dono!==this.peerId())return;this.mesa=null;this.send('dmesa',{mesa:null});this.dRender()},
+  dRender(){
+    const box=$('mesaBox');if(!box)return;
+    box.hidden=!this.room;if(!this.room)return;
+    const M=this.mesa,eu=this.peerId();
+    if(!M){box.innerHTML=`<h3 class="secao">👥 Duplas online</h3>
+      <p class="dim" style="margin:0">Até 4 jogadores, cada um no seu aparelho. Lugar vazio fica com a corte.</p>
+      <button class="btn primary" id="mesaCriar">Montar mesa de duplas</button>`;
+      $('mesaCriar').onclick=()=>this.dCriarMesa();return}
+    const dono=M.dono===eu,sentado=M.seats.some(s=>s&&s.peer===eu),gente=M.seats.filter(Boolean).length;
+    const donoNome=(M.seats.find(s=>s&&s.peer===M.dono)||{}).nome||'anfitrião';
+    const assento=k=>{const s=M.seats[k];
+      return s?`<div class="assento${s.peer===eu?' eu':''}"><span>${esc(s.nome)}</span><small>${esc(HOUSES[s.h].n)}</small></div>`
+        :`<div class="assento"><small>Lugar vazio · a corte joga</small><button class="btn tiny" data-sentar="${k}">Sentar aqui</button></div>`};
+    box.innerHTML=`<h3 class="secao">👥 Mesa de duplas de ${esc(donoNome)}</h3>
+      <div class="mesa-times"><div class="mesa-time sol"><b>☀️ ${NOME_DUPLA[0]}</b>${assento(0)}${assento(1)}</div>
+      <div class="mesa-time lua"><b>🌙 ${NOME_DUPLA[1]}</b>${assento(2)}${assento(3)}</div></div>
+      <p class="dim" style="margin:0">${dono?(gente<2?'Espere pelo menos um amigo sentar para começar.':'Todos sentados? Comece quando quiser.')
+        :sentado?'Aguardando o dono da mesa começar a partida.':'Escolha um lugar vazio para entrar na mesa.'}</p>
+      <div class="mesa-botoes">${dono?`<button class="btn primary" id="mesaComecar"${gente<2?' disabled':''}>Começar partida</button><button class="btn ghost" id="mesaFechar">Fechar mesa</button>`
+        :sentado?'<button class="btn ghost" id="mesaLevantar">Sair do lugar</button>':''}</div>`;
+    box.querySelectorAll('[data-sentar]').forEach(b=>b.onclick=()=>this.dSentar(+b.dataset.sentar));
+    if(dono){$('mesaComecar').onclick=()=>this.dComecar();$('mesaFechar').onclick=()=>this.dFecharMesa()}
+    else if(sentado)$('mesaLevantar').onclick=()=>this.dLevantar();
+  },
+  dPeers(peers){
+    const ids=new Set(peers.map(p=>p.peer));
+    if(dNet()){const N=DUPLAS.net;
+      if(N.dono)N.seats.forEach(q=>{if(q.peer&&!ids.has(q.peer))this.dSaiu(q.peer,'saiu da sala')});
+      else if(!ids.has(N.host)&&!N.fim)this.dDonoSumiu();
+      return}
+    const M=this.mesa;
+    if(M&&M.dono===this.peerId()){M.seats=M.seats.map(s=>s&&(s.peer===M.dono||ids.has(s.peer))?s:null);this.dEspalhaMesa();return}
+    if(M&&!ids.has(M.dono))this.mesa=null;
+    this.dRender();
+  },
+  dComecar(){
+    const M=this.mesa,eu=this.peerId();if(!M||M.dono!==eu||M.seats.filter(Boolean).length<2)return;
+    const livres=sh(casasJogaveis().slice()),usadas=M.seats.filter(Boolean).map(s=>s.h);
+    const cfg=M.seats.map((s,k)=>{
+      if(s)return {h:s.h,nome:s.nome,hi:s.hi,sk:s.sk,tal:s.tal,sg:s.sg,ia:false,seat:k};
+      const casa=livres.find(c=>!usadas.includes(c))||pick(casasJogaveis());usadas.push(casa);
+      const hero=pick(heroisDa(casa));
+      return {h:casa,nome:HEROIS[hero].n,hi:hero,sk:pick(['sk_padrao','sk_ferro','sk_sombrio']),ia:true,seat:k};
+    });
+    const meu=M.seats.findIndex(s=>s&&s.peer===eu);
+    MODE='duplas';hot=false;torneio=false;bazarAberto=false;ANCVIS=-1;FUSED=0;
+    DUPLAS={form:'online',ultimo:null,lugares:cfg.map(c=>[c.nome,c.ia?1:0]),
+      net:{dono:true,id:M.id,meu,host:eu,seats:cfg.map((c,k)=>({peer:M.seats[k]?M.seats[k].peer:null,nome:c.nome}))}};
+    this.mesa=null;this.send('dmesa',{mesa:null});
+    S=newStateDuplas([cfg[0],cfg[1]],[cfg[2],cfg[3]],rnd(2));VISTA=meu<2?0:1;
+    applyArena();emoteBarBuild();SEL=null;$('s-game').dataset.done='';BORN.clear();goto('s-game');this.announce();
+    duplasSeguir(true);
+  },
+  dEnviaEstado(){
+    const N=DUPLAS.net;if(!S)return;
+    N.seats.forEach((q,k)=>{if(q.peer&&q.peer!==N.host)
+      this.send('dest',{to:q.peer,id:N.id,seat:k,lugares:DUPLAS.lugares,v:view(S,k<2?0:1)})});
+  },
+  dEstado(m){
+    const d=m.data;
+    if(!dConvidado()||DUPLAS.net.id!==d.id){
+      if(MODE==='net'||dNet()||!Array.isArray(d.lugares))return;
+      const k=Number.isInteger(d.seat)?d.seat:0;
+      MODE='duplas';hot=false;torneio=false;bazarAberto=false;ANCVIS=-1;FUSED=0;S=null;
+      DUPLAS={form:'online',ultimo:null,lugares:d.lugares,net:{dono:false,id:d.id,meu:k,host:m.peer}};
+      VISTA=k<2?0:1;this.mesa=null;
+      applyArena();emoteBarBuild();SEL=null;$('s-game').dataset.done='';BORN.clear();goto('s-game');this.announce();
+    }
+    if(m.peer!==DUPLAS.net.host||!d.v)return;
+    DUPLAS.lugares=d.lugares;V=d.v;SEL=null;refresh();
+  },
+  dAcao(m){
+    if(!dNet()||!DUPLAS.net.dono||!S||S.w!=null)return;
+    const N=DUPLAS.net,d=m.data;if(d.id!==N.id)return;
+    const p=S.p[S.t],q=N.seats[p.seat];if(p.ia||!q||q.peer!==m.peer)return;
+    const a=d.a||{},i=S.t,u=+a.u,tg=a.tg||null;
+    if(a.k==='play')playCard(S,i,u,tg);
+    else if(a.k==='atk'){if(!attack(S,i,u,tg)&&tg)this.send('daviso',{to:m.peer,t:avisoAtaque(S,i,{u,tg})})}
+    else if(a.k==='power')heroPower(S,i,tg);
+    else if(a.k==='fuse')fuse(S,i,String(a.id));
+    else if(a.k==='mestre')fundirMestre(S,i,String(a.id));
+    else if(a.k==='buy')buyCard(S,i,+a.slot);
+    else if(a.k==='sell')sellCard(S,i,u);
+    else if(a.k==='reroll')rerollBaz(S,i);
+    else if(a.k==='hab')usarHab(S,i,u,tg);
+    else if(a.k==='passe')passarCarta(S,i,u);
+    else if(a.k==='golpe')golpeDupla(S,i);
+    else if(a.k==='end'){endTurn(S);sfx.turn();duplasSeguir();return}
+    refresh();
+  },
+  dSaiu(peer,txt){
+    if(!dNet()||!DUPLAS.net.dono||!S||DUPLAS.net.fim)return;
+    const N=DUPLAS.net;
+    N.seats.forEach((q,k)=>{if(q.peer!==peer||peer===N.host)return;q.peer=null;DUPLAS.lugares[k][1]=1;
+      [S.p[0],S.p[0].par,S.p[1],S.p[1].par].forEach(o=>{if(o&&o.seat===k)o.ia=true});
+      toast(`${q.nome} ${txt}. A corte assume o lugar.`,2800)});
+    if(S.w==null&&S.p[S.t].ia)duplasSeguir();else refresh();
+  },
+  dDonoSumiu(){
+    DUPLAS.net.fim=1;$('s-game').dataset.done='1';
+    const v=document.createElement('div');v.className='veil';
+    v.innerHTML=`<div><h2 style="color:var(--gold)">Partida interrompida</h2><p class="dim">O dono da mesa saiu da sala. Esta partida não conta.</p>
+      <button class="btn primary" style="max-width:260px;margin:14px auto 0">Voltar ao menu</button></div>`;
+    v.querySelector('button').onclick=()=>{v.remove();$('s-game').dataset.done='';this.reset();goto('s-menu');showProg()};
+    document.body.appendChild(v);
   },
   send(topic,data){ if(this.room)this.room.emit(topic,data).catch(()=>{}) }
 };
