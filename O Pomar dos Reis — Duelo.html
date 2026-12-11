@@ -3850,7 +3850,7 @@ function arrasteFim(e){
 /* ações: locais ou enviadas ao anfitrião */
 function act(a){
   if(MODE==='net'&&ME===1){ net.send('acao',{i:net.match,to:net.host,a}); SEL=null; render(); return }
-  if(dConvidado()){ net.send('dacao',{id:DUPLAS.net.id,to:DUPLAS.net.host,a}); SEL=null; render(); return }
+  if(dConvidado()){ net.send('dacao',{id:DUPLAS.net.id,to:DUPLAS.net.host,pid:PID,a}); SEL=null; render(); return }
   if(vezDaIA()||vezDoParceiro())return;
   const i=myIdx(); let ok=false;
   if(a.k==='play'){const c=(S.p[i].hand.find(x=>x.u===a.u)||{}).id;ok=playCard(S,i,a.u,a.tg);
@@ -4437,6 +4437,8 @@ function codigoUsar(txt){
 /* ============ REDE ============ */
 /* sala entre aparelhos: o PeerJS liga os navegadores direto e o anfitrião da sala repassa mensagens e presença */
 const SALA_PREFIXO='pomar-dos-reis-v1-',SALA_LETRAS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PID=(()=>{const novo=()=>Math.random().toString(36).slice(2,10);
+  try{let p=sessionStorage.getItem('pomarPid');if(!p){p=novo();sessionStorage.setItem('pomarPid',p)}return p}catch(e){return novo()}})();
 function carregaPeerJS(){
   return window.Peer?Promise.resolve():new Promise((ok,erro)=>{const s=document.createElement('script');
     s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';s.onload=ok;s.onerror=()=>erro({type:'sem-internet'});document.head.appendChild(s)});
@@ -4545,7 +4547,8 @@ const net={
     r.on('daviso',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe&&dConvidado()) toast(String(m.data.t||'').slice(0,140),2800) });
     r.onPeers(ch=>{ this.me=ch.peers.find(p=>p.isMe&&p.sameTab)||this.me; this.renderPeers(ch.peers); this.dPeers(ch.peers);
       if(this.other&&!ch.peers.some(p=>p.peer===this.other)&&MODE==='net'&&V&&V.w==null){toast('O adversário saiu.');finish(true)} },
-      e=>{ if(r.sair&&e&&e.type==='sala-fechada'){ this.room=null; this.salaUI(null);
+      e=>{ if(r.sair&&e&&e.type==='sala-fechada'&&dNet()&&!DUPLAS.net.fim){ this.dReconectar(); return }
+        if(r.sair&&e&&e.type==='sala-fechada'){ this.room=null; this.salaUI(null);
           $('netState').textContent='O anfitrião fechou a sala. Crie outra ou entre com um novo código.' }
         else if(!r.sair) $('netState').textContent='Sala indisponível.' });
     r.on('desafio',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.incoming(m) });
@@ -4566,7 +4569,7 @@ const net={
     if(this.claude||tinha)$('netState').textContent='Procurando outros jogadores na sala…';
     this.announce();
   },
-  announce(){ if(this.room) this.room.presence({nome:this.nome||'Anônimo do Pomar',
+  announce(){ if(this.room) this.room.presence({nome:this.nome||'Anônimo do Pomar',pid:PID,
     st:MODE==='net'||dNet()?'duelando':(this.buscando?'procurando':'livre'),casa:this.casa}) },
   buscar(){
     $('houseHint').textContent='Escolha sua casa para a busca';
@@ -4674,9 +4677,9 @@ const net={
   },
   /* duplas online: o dono da mesa roda a partida e manda a vista de cada dupla aos outros aparelhos */
   mesa:null,
-  dSeat(h){const c=meuCfg(h,this.nome||'Anônimo do Pomar');return {peer:this.peerId(),h:c.h,nome:c.nome,hi:c.hi,sk:c.sk,tal:c.tal,sg:c.sg}},
+  dSeat(h){const c=meuCfg(h,this.nome||'Anônimo do Pomar');return {peer:this.peerId(),pid:PID,h:c.h,nome:c.nome,hi:c.hi,sk:c.sk,tal:c.tal,sg:c.sg}},
   dLimpa(c,peer){c=c||{};const h=HOUSES[c.h]&&DECKS[c.h]?c.h:'rubra';
-    return {peer,h,nome:String(c.nome||'Jogador').slice(0,30),hi:HEROIS[c.hi]&&HEROIS[c.hi].casa===h?c.hi:DEFHERO[h],
+    return {peer,pid:String(c.pid||'').slice(0,12),h,nome:String(c.nome||'Jogador').slice(0,30),hi:HEROIS[c.hi]&&HEROIS[c.hi].casa===h?c.hi:DEFHERO[h],
       sk:SKINS[c.sk]?c.sk:'sk_padrao',tal:TALISMAS[c.tal]?c.tal:'tl_nenhum',sg:Array.isArray(c.sg)?c.sg.filter(x=>SIGMAS[x]):[]}},
   dCriarMesa(){
     if(!this.room||!this.peerId()){toast('Entre numa sala primeiro.');return}
@@ -4733,8 +4736,12 @@ const net={
   dPeers(peers){
     const ids=new Set(peers.map(p=>p.peer));
     if(dNet()){const N=DUPLAS.net;
-      if(N.dono)N.seats.forEach(q=>{if(q.peer&&!ids.has(q.peer))this.dSaiu(q.peer,'saiu da sala')});
-      else if(!ids.has(N.host)&&!N.fim)this.dDonoSumiu();
+      if(N.dono&&!N.fim){const porPid=new Map(peers.filter(p=>p.presence&&p.presence.pid).map(p=>[p.presence.pid,p.peer]));
+        N.seats.forEach(q=>{if(!q.peer||q.peer===N.host)return;
+          const agora=q.pid&&porPid.get(q.pid);
+          if(agora&&agora!==q.peer){q.peer=agora;q.sumiu=0;toast(`${q.nome} voltou para a mesa.`,2200);this.dEnviaEstado(true);return}
+          if(ids.has(q.peer)){q.sumiu=0;return}
+          if(!q.sumiu){q.sumiu=Date.now();toast(`${q.nome} perdeu a conexão. Esperando voltar…`,2600)}})}
       return}
     const M=this.mesa;
     if(M&&M.dono===this.peerId()){M.seats=M.seats.map(s=>s&&(s.peer===M.dono||ids.has(s.peer))?s:null);this.dEspalhaMesa();return}
@@ -4753,16 +4760,39 @@ const net={
     const meu=M.seats.findIndex(s=>s&&s.peer===eu);
     MODE='duplas';hot=false;torneio=false;bazarAberto=false;ANCVIS=-1;FUSED=0;
     DUPLAS={form:'online',ultimo:null,lugares:cfg.map(c=>[c.nome,c.ia?1:0]),
-      net:{dono:true,id:M.id,meu,host:eu,seats:cfg.map((c,k)=>({peer:M.seats[k]?M.seats[k].peer:null,nome:c.nome}))}};
-    this.mesa=null;this.send('dmesa',{mesa:null});
+      net:{dono:true,id:M.id,meu,host:eu,seq:0,codigo:this.room&&this.room.codigo,seats:cfg.map((c,k)=>({peer:M.seats[k]?M.seats[k].peer:null,pid:M.seats[k]&&M.seats[k].pid,nome:c.nome}))}};
+    this.mesa=null;this.send('dmesa',{mesa:null});this.dVigiar();
     S=newStateDuplas([cfg[0],cfg[1]],[cfg[2],cfg[3]],rnd(2));VISTA=meu<2?0:1;
     applyArena();emoteBarBuild();SEL=null;$('s-game').dataset.done='';BORN.clear();goto('s-game');this.announce();
     duplasSeguir(true);
   },
-  dEnviaEstado(){
+  dEnviaEstado(pulso){
     const N=DUPLAS.net;if(!S)return;
+    if(!pulso)N.seq++;
     N.seats.forEach((q,k)=>{if(q.peer&&q.peer!==N.host)
-      this.send('dest',{to:q.peer,id:N.id,seat:k,lugares:DUPLAS.lugares,v:view(S,k<2?0:1)})});
+      this.send('dest',{to:q.peer,id:N.id,seq:N.seq,seat:k,lugares:DUPLAS.lugares,v:view(S,k<2?0:1)})});
+  },
+  dVigiar(){
+    clearInterval(this.dTimer);
+    this.dTimer=setInterval(()=>{
+      if(!dNet()||DUPLAS.net.fim){clearInterval(this.dTimer);return}
+      const N=DUPLAS.net,agora=Date.now();
+      if(N.dono){
+        N.seats.forEach(q=>{if(q.peer&&q.sumiu&&agora-q.sumiu>20000)this.dSaiu(q.peer,'não voltou')});
+        this.dEnviaEstado(true);return}
+      const calado=agora-(N.visto||agora);
+      if(calado>25000){this.dDonoSumiu();return}
+      if(calado>6000&&agora-(N.tentou||0)>9000){N.tentou=agora;toast('Sem sinal da mesa. Reconectando…',2400);this.dReconectar()}
+    },2000);
+  },
+  dReconectar(){
+    const N=DUPLAS.net,cod=N&&N.codigo;
+    if(!cod||this.room&&this.room.anfitriao||this.religando)return;
+    this.religando=true;
+    if(this.room&&this.room.sair)this.room.sair();
+    this.room=null;
+    salaP2P(cod,false).then(r=>{this.room=r;this.ligar(r);this.salaUI(r);this.announce()})
+      .catch(()=>{}).then(()=>{this.religando=false});
   },
   dEstado(m){
     const d=m.data;
@@ -4770,17 +4800,20 @@ const net={
       if(MODE==='net'||dNet()||!Array.isArray(d.lugares))return;
       const k=Number.isInteger(d.seat)?d.seat:0;
       MODE='duplas';hot=false;torneio=false;bazarAberto=false;ANCVIS=-1;FUSED=0;S=null;
-      DUPLAS={form:'online',ultimo:null,lugares:d.lugares,net:{dono:false,id:d.id,meu:k,host:m.peer}};
+      DUPLAS={form:'online',ultimo:null,lugares:d.lugares,net:{dono:false,id:d.id,meu:k,host:m.peer,seq:-1,codigo:this.room&&this.room.codigo}};
       VISTA=k<2?0:1;this.mesa=null;
-      applyArena();emoteBarBuild();SEL=null;$('s-game').dataset.done='';BORN.clear();goto('s-game');this.announce();
+      applyArena();emoteBarBuild();SEL=null;$('s-game').dataset.done='';BORN.clear();goto('s-game');this.announce();this.dVigiar();
     }
-    if(m.peer!==DUPLAS.net.host||!d.v)return;
-    DUPLAS.lugares=d.lugares;V=d.v;SEL=null;refresh();
+    const N=DUPLAS.net;if(!d.v)return;
+    N.host=m.peer;N.visto=Date.now();
+    if(d.seq===N.seq)return;
+    N.seq=d.seq;DUPLAS.lugares=d.lugares;V=d.v;SEL=null;refresh();
   },
   dAcao(m){
     if(!dNet()||!DUPLAS.net.dono||!S||S.w!=null)return;
     const N=DUPLAS.net,d=m.data;if(d.id!==N.id)return;
-    const p=S.p[S.t],q=N.seats[p.seat];if(p.ia||!q||q.peer!==m.peer)return;
+    const p=S.p[S.t],q=N.seats[p.seat];if(p.ia||!q||!(q.peer===m.peer||q.pid&&q.pid===d.pid))return;
+    if(q.peer!==m.peer){q.peer=m.peer;q.sumiu=0}
     const a=d.a||{},i=S.t,u=+a.u,tg=a.tg||null;
     if(a.k==='play')playCard(S,i,u,tg);
     else if(a.k==='atk'){if(!attack(S,i,u,tg)&&tg)this.send('daviso',{to:m.peer,t:avisoAtaque(S,i,{u,tg})})}
