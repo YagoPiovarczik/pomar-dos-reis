@@ -4334,9 +4334,11 @@ function emoteBarBuild(){
 $('emoteBar').onclick=e=>{
   const b=e.target.closest('[data-e]'),d=e.target.closest('[data-dz]');
   if(b){const txt=EMOTES[+b.dataset.e];showEmote(myIdx(),txt,null);
-    if(MODE==='net')net.send('emote',{i:net.match,to:net.other,t:txt});}
+    if(MODE==='net')net.send('emote',{i:net.match,to:net.other,t:txt});
+    if(dNet())net.send('demote',{id:DUPLAS.net.id,lado:VISTA,nome:net.nome||'Anônimo do Pomar',t:txt});}
   else if(d){const id=d.dataset.dz,z=DANCAS[id];showEmote(myIdx(),z.fala,id);
-    if(MODE==='net')net.send('emote',{i:net.match,to:net.other,t:z.fala,dz:id});}
+    if(MODE==='net')net.send('emote',{i:net.match,to:net.other,t:z.fala,dz:id});
+    if(dNet())net.send('demote',{id:DUPLAS.net.id,lado:VISTA,nome:net.nome||'Anônimo do Pomar',t:z.fala,dz:id});}
   else return;
   $('emoteBar').style.display='none';
 };
@@ -4537,6 +4539,9 @@ const net={
     r.on('dest',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.dEstado(m) });
     r.on('dacao',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe) this.dAcao(m) });
     r.on('dsair',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe&&dNet()&&m.data.id===DUPLAS.net.id) this.dSaiu(m.peer,'se rendeu') });
+    r.on('demote',m=>{ const d=m.data; if(!d||m.isMe||!dNet()||d.id!==DUPLAS.net.id||!$('s-game').classList.contains('on'))return;
+      const lado=d.lado===1?1:0,t=String(d.t||'').slice(0,40);
+      showEmote(lado,lado===VISTA?`${String(d.nome||'Parceiro').slice(0,16)}: ${t}`:t,DANCAS[d.dz]?d.dz:null) });
     r.on('daviso',m=>{ if(m.data&&m.data.to===this.peerId()&&!m.isMe&&dConvidado()) toast(String(m.data.t||'').slice(0,140),2800) });
     r.onPeers(ch=>{ this.me=ch.peers.find(p=>p.isMe&&p.sameTab)||this.me; this.renderPeers(ch.peers); this.dPeers(ch.peers);
       if(this.other&&!ch.peers.some(p=>p.peer===this.other)&&MODE==='net'&&V&&V.w==null){toast('O adversário saiu.');finish(true)} },
