@@ -720,9 +720,9 @@ h1,h2,h3,.dsp{font-family:var(--fd);font-weight:700;letter-spacing:0}
 .tabs button{flex:0 0 auto;min-width:0;padding:9px 16px;border-radius:999px;border:var(--fio);background:rgba(255,255,255,.05);
   font-family:var(--fb);font-weight:700;font-size:14px;letter-spacing:0;text-transform:none;color:#e9dcbf}
 .tabs button[aria-selected=true]{background:linear-gradient(180deg,#f2c45a,#c88c1c);color:#2a1a04;border-color:#f2c45a}
-input[type=text],textarea{width:100%;padding:12px 14px;border-radius:12px;border:var(--fio);background:rgba(0,0,0,.35);
+input[type=text],input[type=email],input[type=password],textarea{width:100%;padding:12px 14px;border-radius:12px;border:var(--fio);background:rgba(0,0,0,.35);
   color:var(--ink);font:inherit;font-size:16px;resize:vertical}
-input[type=text]:focus,textarea:focus{outline:2px solid #f2c45a;outline-offset:1px}
+input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,textarea:focus{outline:2px solid #f2c45a;outline-offset:1px}
 .veil{background:rgba(4,6,18,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .veil>div{background:var(--vidro);border:var(--fio);border-radius:20px;padding:22px 18px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .veil h2{font-size:28px}
@@ -2339,7 +2339,8 @@ function dadiva(){if(!META.dadiva){META.coroas=(META.coroas||0)+100000;META.dadi
   setTimeout(()=>toast('Dádiva do Rei: +100.000 coroas 👑',3200),600)}}
 
 /* ============ CONTAS (Firebase): login, troféus e ranking ============ */
-const FIREBASE_CONFIG=null;
+const FIREBASE_CONFIG={apiKey:'AIzaSyB7MorY2OqbeWs87th7Lx7j93dLGMWx2nU',authDomain:'pomar-dos-reis.firebaseapp.com',projectId:'pomar-dos-reis',
+  storageBucket:'pomar-dos-reis.firebasestorage.app',messagingSenderId:'994706802986',appId:'1:994706802986:web:459cb9d73abd281b647653'};
 const FB_SDK='https://www.gstatic.com/firebasejs/13.4.0/';
 const TROFEUS={vitoria:30,derrota:10};
 const conta={u:null,fb:null,nome:'',nomeNovo:'',erro:'',timer:null,carregando:false,
